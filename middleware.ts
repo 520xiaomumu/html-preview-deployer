@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildApiOffloadUrl, htmlApiOffloadEnabled, isOffloadedApiRequest } from '@/lib/api-offload';
 import { isEdgeCorsEnabled } from '@/lib/cors-edge';
-import { requireCursorViewer } from '@/lib/cursor-viewer';
+import { optionalCursorViewer } from '@/lib/cursor-viewer';
 import { readSupabaseUrl } from '@/lib/data-backend';
 import { writeAuthFailure } from '@/lib/write-auth';
 import { NO_STORE_CACHE_CONTROL } from '@/lib/deploy-config';
@@ -66,7 +66,7 @@ function isFirstPartyRequest(request: NextRequest) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  const viewer = await requireCursorViewer(request);
+  const viewer = await optionalCursorViewer(request);
   if (viewer instanceof Response) return viewer;
   if (pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) && pathname !== '/api/cors') {
     const denied = await writeAuthFailure(request);

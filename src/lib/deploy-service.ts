@@ -749,6 +749,15 @@ export async function postDeploy(options: {
   }
 }
 
+export function storedHtmlIsPublic(input: {
+  deploymentStatus?: string | null;
+  versionStatus?: string | null;
+  allowInactive?: boolean;
+}) {
+  if (input.allowInactive) return true;
+  return input.deploymentStatus === 'active' && (input.versionStatus || 'active') !== 'inactive';
+}
+
 export async function getDeployContent(options: {
   supabase: SupabaseClient;
   publicOrigin: string;
@@ -756,6 +765,7 @@ export async function getDeployContent(options: {
   url: string | null;
   version: string | null;
   download: boolean;
+  allowInactive?: boolean;
 }): Promise<ServiceResult> {
   const requestId = crypto.randomUUID();
   const code = resolveCodeFromInput({ code: options.code, url: options.url });
@@ -823,6 +833,20 @@ export async function getDeployContent(options: {
       deploymentRow.current_version_id,
       deploymentRow.primary_version_strategy || 'likes',
     );
+  }
+
+  const visibleVersion = selectedVersion || resolvedVersion;
+  if (!storedHtmlIsPublic({
+    deploymentStatus: deploymentRow.status,
+    versionStatus: visibleVersion ? visibleVersion.status : 'inactive',
+    allowInactive: options.allowInactive,
+  })) {
+    return fail({
+      status: 404,
+      code: 'HTML_CONTENT_NOT_FOUND',
+      message: '未找到该部署的 HTML 内容。',
+      requestId,
+    });
   }
 
   const storagePath = resolvedVersion

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { requireCursorViewer } from '@/lib/cursor-viewer';
+import { optionalCursorViewer } from '@/lib/cursor-viewer';
+import { mayReadInactive } from '@/lib/private-read';
+import { storedHtmlIsPublic } from '@/lib/deploy-service';
 import { isSupabaseConfigured, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase, usesSupabaseBackend } from '@/lib/db';
 import { maybeRunHostedCleanup } from '@/lib/hosted-cleanup';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import { DeploymentVersionRow } from '@/lib/db';
 import { selectPrimaryVersion } from '@/lib/version-selection';
-import { isPubliclyVisible, revisionFromStoragePath } from '@/lib/html-origin';
+import { revisionFromStoragePath } from '@/lib/html-origin';
 import { scheduleDeploymentViewCount } from '@/lib/schedule-view-count';
 import { tagCachedResponse } from '@/lib/purge-cache';
 import {
@@ -21,7 +23,7 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
-    const viewer = await requireCursorViewer(request);
+    const viewer = await optionalCursorViewer(request);
     if (viewer instanceof Response) return viewer;
     await maybeRunHostedCleanup().catch((cleanupError: unknown) => {
       console.error('Hosted cleanup failed:', cleanupError);
@@ -46,14 +48,14 @@ export async function GET(
     }
 
     const isPreview = request.nextUrl.searchParams.get('preview') === '1';
+    const allowInactive = isPreview && await mayReadInactive(request);
 
-    // For preview mode (admin embed), allow inactive deployments too
     const query = supabase
       .from('deployments')
       .select('id, file_path, status, current_version_id, primary_version_strategy')
       .eq('code', code);
 
-    if (!isPreview) {
+    if (!allowInactive) {
       query.eq('status', 'active');
     }
 
@@ -81,10 +83,11 @@ export async function GET(
       deployment.primary_version_strategy || 'likes',
     );
 
-    if (
-      primaryVersion
-      && (!isPreview || isPubliclyVisible(deployment.status, primaryVersion.status))
-    ) {
+    if (primaryVersion && storedHtmlIsPublic({
+      deploymentStatus: deployment.status,
+      versionStatus: primaryVersion.status,
+      allowInactive,
+    })) {
       const storagePath = getStoragePathFromFilePath(primaryVersion.file_path, code);
       const revision = revisionFromStoragePath(storagePath, primaryVersion.id);
       const destination = new URL(`/s/${code}/v/${primaryVersion.version_number}`, request.url);
@@ -104,6 +107,13 @@ export async function GET(
       }
 
       return cachedPreviewRedirect(destination, code);
+    }
+
+    if (!allowInactive || !isPreview) {
+      return new NextResponse('Deployment not found or inactive', {
+        status: 404,
+        headers: { 'Cache-Control': NO_STORE_CACHE_CONTROL },
+      });
     }
 
     const storagePath = getStoragePathFromFilePath(primaryVersion?.file_path || deployment.file_path, code);

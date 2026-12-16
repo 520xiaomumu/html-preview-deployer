@@ -2,6 +2,10 @@ type Bucket = { failures: number; resetAt: number };
 
 const buckets = new Map<string, Bucket>();
 
+export function clearFailedAttempts() {
+  buckets.clear();
+}
+
 export function attemptAllowed(key: string, now = Date.now(), limit = 8) {
   const bucket = buckets.get(key);
   if (!bucket || bucket.resetAt <= now) return true;

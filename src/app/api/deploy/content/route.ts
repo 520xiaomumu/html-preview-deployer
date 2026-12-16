@@ -6,6 +6,7 @@ import { purgePublishedPageFromResult } from '@/lib/purge-cache';
 import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse } from '@/lib/api-response';
 import { isSupabaseConfigured, usesSupabaseBackend } from '@/lib/db';
 import { getErrorMessage } from '@/lib/error';
+import { mayReadInactive } from '@/lib/private-read';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export async function GET(request: NextRequest) {
       url: request.nextUrl.searchParams.get('url'),
       version: request.nextUrl.searchParams.get('version'),
       download: request.nextUrl.searchParams.get('download') === '1',
+      allowInactive: await mayReadInactive(request),
     });
     return toNextResponse(result);
   } catch (error: unknown) {
