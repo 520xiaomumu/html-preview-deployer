@@ -446,18 +446,9 @@ class HostedBucket {
     try {
       const file = await readHostedFile(path);
       if (!file) return { data: null, error: { message: 'Object not found' } };
-      const bytes = file.bytes;
-      return {
-        data: {
-          size: bytes.byteLength,
-          stream: () => {
-            const copy = new ArrayBuffer(bytes.byteLength);
-            new Uint8Array(copy).set(bytes);
-            return new Blob([copy]).stream();
-          },
-        },
-        error: null,
-      };
+      const copy = new ArrayBuffer(file.bytes.byteLength);
+      new Uint8Array(copy).set(file.bytes);
+      return { data: new Blob([copy], { type: file.contentType }), error: null };
     } catch (error) {
       return { data: null, error: { message: error instanceof Error ? error.message : 'Download failed' } };
     }

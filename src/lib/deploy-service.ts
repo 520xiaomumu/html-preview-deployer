@@ -7,6 +7,7 @@ import {
   resolveCodeFromInput,
 } from './deploy-config.ts';
 import { getErrorMessage } from './error.ts';
+import { UPLOADED_HTML_CSP } from './html-sandbox.ts';
 
 // Structural on purpose: this file is also bundled by the Supabase edge function,
 // which should not resolve the @supabase/supabase-js npm package. The loose return
@@ -121,9 +122,14 @@ function createVersionedHtmlPath(code: string, versionNumber: number, now = Date
 function getStoragePathFromFilePath(filePath: unknown, fallbackCode: string) {
   const fallback = `html/${fallbackCode}.html`;
   if (typeof filePath !== 'string' || !filePath.trim()) return fallback;
+  const marker = '/deployments/';
+  if (!filePath.includes('://')) {
+    const index = filePath.indexOf(marker);
+    if (index === -1) return fallback;
+    return filePath.slice(index + marker.length) || fallback;
+  }
   try {
     const parsed = new URL(filePath);
-    const marker = '/deployments/';
     const index = parsed.pathname.indexOf(marker);
     if (index === -1) return fallback;
     return parsed.pathname.slice(index + marker.length) || fallback;
@@ -844,6 +850,7 @@ export async function getDeployContent(options: {
       headers: {
         'content-type': 'text/html; charset=utf-8',
         'content-disposition': `attachment; filename="${downloadFilename}"`,
+        'content-security-policy': UPLOADED_HTML_CSP,
         'cache-control': NO_STORE_CACHE_CONTROL,
         'x-content-type-options': 'nosniff',
       },

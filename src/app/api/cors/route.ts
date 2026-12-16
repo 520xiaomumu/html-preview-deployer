@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { attemptAllowed, clientAttemptKey, recordFailedAttempt } from '@/lib/attempt-limit';
+import { attemptAllowed, attemptScope, recordFailedAttempt } from '@/lib/attempt-limit';
 import { isCorsEnabled, setCorsEnabled } from '@/lib/cors-state';
 import { secretsMatch } from '@/lib/secret-compare';
 
@@ -37,7 +37,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const attemptKey = clientAttemptKey(request, 'cors');
+  const attemptKey = attemptScope('cors');
   if (!attemptAllowed(attemptKey)) {
     return NextResponse.json({ error: '尝试过多，请稍后再试' }, { status: 429 });
   }

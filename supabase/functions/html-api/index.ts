@@ -143,6 +143,12 @@ function toResponse(result: ServiceResult, extraHeaders: Record<string, string>)
       typeof result.text === 'string' ? 'text/plain; charset=utf-8' : 'application/json; charset=utf-8',
     );
   }
+  if ((headers.get('content-type') || '').includes('html') && !headers.has('content-security-policy')) {
+    headers.set(
+      'content-security-policy',
+      'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads',
+    );
+  }
   if (typeof result.text === 'string') {
     return new Response(result.text, { status: result.status, headers });
   }

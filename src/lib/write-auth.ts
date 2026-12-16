@@ -1,4 +1,4 @@
-import { clientAttemptKey, attemptAllowed, recordFailedAttempt } from './attempt-limit.ts';
+import { attemptAllowed, attemptScope, recordFailedAttempt } from './attempt-limit.ts';
 import { readBearerOrApiKey, secretsMatch } from './secret-compare.ts';
 
 export function hostedWritesNeedApiKey(env: Record<string, string | undefined> = process.env) {
@@ -15,7 +15,7 @@ export async function writeAuthFailure(request: { headers: { get(name: string): 
       errorCode: 'API_KEY_UNCONFIGURED',
     };
   }
-  const attemptKey = clientAttemptKey(request, 'api-key');
+  const attemptKey = attemptScope('api-key');
   if (!attemptAllowed(attemptKey)) {
     return {
       status: 429,

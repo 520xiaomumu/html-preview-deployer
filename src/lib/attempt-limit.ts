@@ -17,7 +17,7 @@ export function recordFailedAttempt(key: string, now = Date.now(), windowMs = 15
   bucket.failures += 1;
 }
 
-export function clientAttemptKey(request: { headers: { get(name: string): string | null } }, scope: string) {
-  const forwarded = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  return `${scope}:${forwarded || 'unknown'}`;
+// One counter per action. Caller-supplied addresses, including X-Forwarded-For, are not used.
+export function attemptScope(scope: string) {
+  return scope;
 }

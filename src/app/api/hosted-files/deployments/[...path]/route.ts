@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { usesSupabaseBackend } from '@/lib/data-backend';
 import { isSafeStoragePath, readHostedFile } from '@/lib/hosted-client';
+import { UPLOADED_HTML_CSP } from '@/lib/html-sandbox';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,12 +24,13 @@ export async function GET(
 
   const body = new ArrayBuffer(file.bytes.byteLength);
   new Uint8Array(body).set(file.bytes);
-  return new NextResponse(body, {
-    headers: {
-      'Content-Type': file.contentType || 'application/octet-stream',
-      'Content-Length': String(file.bytes.byteLength),
-      'Cache-Control': 'public, max-age=31536000, immutable',
-      'X-Content-Type-Options': 'nosniff',
-    },
-  });
+  const isHtml = /html/i.test(file.contentType) || /\.html?$/i.test(storagePath);
+  const headers: Record<string, string> = {
+    'Content-Type': isHtml ? 'text/html; charset=utf-8' : (file.contentType || 'application/octet-stream'),
+    'Content-Length': String(file.bytes.byteLength),
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  };
+  if (isHtml) headers['Content-Security-Policy'] = UPLOADED_HTML_CSP;
+  return new NextResponse(body, { headers });
 }

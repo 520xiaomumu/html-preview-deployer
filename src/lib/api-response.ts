@@ -120,9 +120,7 @@ export function htmlDocumentHeaders(
     'X-Content-Type-Options': 'nosniff',
   };
 
-  if (!downloadFilename) {
-    headers['Content-Security-Policy'] = UPLOADED_HTML_CSP;
-  }
+  headers['Content-Security-Policy'] = UPLOADED_HTML_CSP;
 
   if (preview) {
     headers['X-Robots-Tag'] = 'noindex, nofollow';
