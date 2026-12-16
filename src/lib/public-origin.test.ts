@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isSameSiteBrowserRequest, requestPublicOrigin } from './public-origin.ts';
+import { GROK_APP_ORIGIN, isSameSiteBrowserRequest, requestPublicOrigin, resolveAppOrigin } from './public-origin.ts';
 
 test('same-site browser checks do not compare the public origin to the forwarded host', () => {
   assert.equal(isSameSiteBrowserRequest({ fetchSite: 'same-origin', origin: 'https://app.example' }), true);
@@ -35,4 +35,22 @@ test('public links use the browser origin only when the referer agrees', () => {
     fallbackOrigin: 'https://www.htmlcode.fun',
   });
   assert.equal(apiClient, 'https://www.htmlcode.fun');
+});
+
+test('Grok Build links use the published app origin and Vercel keeps the request host', () => {
+  assert.equal(resolveAppOrigin({
+    fetchSite: null,
+    origin: null,
+    referer: null,
+    fallbackOrigin: 'https://internal.example',
+    cursorAppId: 'app_123',
+  }), GROK_APP_ORIGIN);
+  assert.equal(resolveAppOrigin({
+    fetchSite: 'same-origin',
+    origin: 'https://www.htmlcode.fun',
+    referer: 'https://www.htmlcode.fun/deploy',
+    fallbackOrigin: 'https://www.htmlcode.fun',
+    vercel: '1',
+    cursorAppId: 'app_123',
+  }), 'https://www.htmlcode.fun');
 });

@@ -79,10 +79,10 @@ Published pages stay on `htmlcode.fun`. Version HTML is immutable at the CDN (`s
 
 Large publish and content-read bodies take a different path. When `NEXT_PUBLIC_SUPABASE_URL` is set and `HTML_API_VIA` is not `vercel`, middleware answers `POST /api/deploy`, `PATCH /api/deploy/content`, `PATCH /api/deploys/:code/versions/:version`, and `GET /api/deploy/content` with `307` to the Supabase Edge Function `html-api` before a Vercel function starts. `GET /api/deploy/content?download=1` stays on this app so the response can remain `text/html`. Clients that follow `307` and resend the body (browsers, Node `fetch`, and Python `requests`) keep working. `curl` needs `--post307` with `-L`, and Go's default client does not replay a POST body. Responses keep the same JSON shape, and links inside them still use the htmlcode.fun origin. Set `HTML_API_VIA=vercel` and redeploy to run those routes on Vercel again.
 
-Deploy the function before relying on the redirect:
+Deploy the function before relying on the redirect. Leave JWT verification on, and set `HTMLCODE_API_KEY` on the function. Callers send `Authorization: Bearer <HTMLCODE_API_KEY>`.
 
 ```bash
-npx supabase functions deploy html-api --no-verify-jwt
+npx supabase functions deploy html-api
 ```
 
 ## Database And Storage

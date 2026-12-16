@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { FileCode2, Sparkles } from 'lucide-react';
 import { useLanguage } from '@/components/LanguageProvider';
+import { ApiKeyControl } from '@/lib/client-api-key';
 import CorsToggle from '@/components/CorsToggle';
 
 function LogoMark() {
@@ -122,6 +123,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <ApiKeyControl />
           <Link
             href="/deploy"
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-sky-200 bg-white/75 text-sm font-semibold text-sky-800 shadow-sm transition hover:border-sky-300 hover:bg-white sm:w-auto sm:px-3"

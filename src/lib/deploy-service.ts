@@ -21,7 +21,9 @@ type SupabaseClient = {
 };
 
 const COOLDOWN_SECONDS = 10;
-const AGENT_GUIDE_URL = 'https://www.htmlcode.fun/s/htmlcode-fun-guide';
+function agentGuideUrl(publicOrigin: string) {
+  return `${publicOrigin.replace(/\/$/, '')}/s/htmlcode-fun-guide`;
+}
 
 export type ServiceResult = {
   status: number;
@@ -703,7 +705,7 @@ export async function postDeploy(options: {
     const links = linksForCode(deploymentId, versionNumber);
     const isNewDeployment = !existingDeployment;
     const preserveHint = isNewDeployment
-      ? `请打开 ${links.detailUrl} 或 ${links.url}，在 htmlcode.fun 网页内手动点赞；被点赞的版本会永久保留。后续更新请复用短链后缀 ${code}，传 enableCustomCode=true、customCode="${code}"、createVersion=true，即可在同一个主域名短链下持续迭代。`
+      ? `请打开 ${links.detailUrl} 或 ${links.url}，在网页内手动点赞；被点赞的版本会永久保留。后续更新请复用短链后缀 ${code}，传 enableCustomCode=true、customCode="${code}"、createVersion=true，即可在同一个短链下持续迭代。`
       : undefined;
 
     return ok({
@@ -722,7 +724,7 @@ export async function postDeploy(options: {
       primaryVersionStrategy: existingDeployment?.primary_version_strategy || 'likes',
       createdVersion: !isNewDeployment,
       ...(preserveHint ? { preserveHint } : {}),
-      ...(isNewDeployment ? { agentGuideUrl: AGENT_GUIDE_URL } : {}),
+      ...(isNewDeployment ? { agentGuideUrl: agentGuideUrl(publicOrigin) } : {}),
       requestId,
       cooldownSeconds: COOLDOWN_SECONDS,
       nextAvailableAt: new Date(Date.now() + COOLDOWN_SECONDS * 1000).toISOString(),

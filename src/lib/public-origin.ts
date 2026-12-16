@@ -10,6 +10,24 @@ export function isSameSiteBrowserRequest(input: {
 
 // The published host's request URL is not the address in the browser. A
 // same-origin fetch still sends that address as Origin, with a matching Referer.
+export const GROK_APP_ORIGIN = 'https://htmlcode.apps.grok.bot';
+
+export function resolveAppOrigin(input: {
+  fetchSite: string | null;
+  origin: string | null;
+  referer: string | null;
+  fallbackOrigin: string;
+  vercel?: string;
+  cursorAppId?: string;
+  configuredOrigin?: string;
+}) {
+  const configured = httpOrigin(input.configuredOrigin || null);
+  if (configured) return configured;
+  if ((input.vercel || '').trim()) return requestPublicOrigin(input);
+  if ((input.cursorAppId || '').trim()) return GROK_APP_ORIGIN;
+  return requestPublicOrigin(input);
+}
+
 export function requestPublicOrigin(input: {
   fetchSite: string | null;
   origin: string | null;

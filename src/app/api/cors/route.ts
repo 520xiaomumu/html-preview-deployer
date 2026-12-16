@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { attemptAllowed, clientAttemptKey, recordFailedAttempt } from '@/lib/attempt-limit';
 import { isCorsEnabled, setCorsEnabled } from '@/lib/cors-state';
+import { secretsMatch } from '@/lib/secret-compare';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,17 +28,24 @@ export async function POST(request: NextRequest) {
     enabled?: unknown;
   };
 
-  const togglePassword = process.env.CORS_TOGGLE_PASSWORD;
+  const toggleSecret = (process.env.HTMLCODE_CORS_SECRET || process.env.CORS_TOGGLE_PASSWORD || '').trim();
 
-  if (!togglePassword) {
+  if (!toggleSecret) {
     return NextResponse.json(
-      { error: 'CORS 密码未配置' },
+      { error: 'CORS 密钥未配置' },
       { status: 500 },
     );
   }
 
-  if (typeof password !== 'string' || password !== togglePassword) {
-    return NextResponse.json({ error: '密码错误' }, { status: 401 });
+  const attemptKey = clientAttemptKey(request, 'cors');
+  if (!attemptAllowed(attemptKey)) {
+    return NextResponse.json({ error: '尝试过多，请稍后再试' }, { status: 429 });
+  }
+
+  const provided = typeof password === 'string' ? password : '';
+  if (!provided || !(await secretsMatch(provided, toggleSecret))) {
+    recordFailedAttempt(attemptKey);
+    return NextResponse.json({ error: '密钥错误' }, { status: 401 });
   }
 
   if (typeof enabled !== 'boolean') {

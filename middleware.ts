@@ -3,6 +3,7 @@ import { buildApiOffloadUrl, htmlApiOffloadEnabled, isOffloadedApiRequest } from
 import { isEdgeCorsEnabled } from '@/lib/cors-edge';
 import { requireCursorViewer } from '@/lib/cursor-viewer';
 import { readSupabaseUrl } from '@/lib/data-backend';
+import { writeAuthFailure } from '@/lib/write-auth';
 import { NO_STORE_CACHE_CONTROL } from '@/lib/deploy-config';
 import {
   hostedPageMethodAllowed,
@@ -67,6 +68,15 @@ export async function middleware(request: NextRequest) {
 
   const viewer = await requireCursorViewer(request);
   if (viewer instanceof Response) return viewer;
+  if (pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) && pathname !== '/api/cors') {
+    const denied = await writeAuthFailure(request);
+    if (denied) {
+      return NextResponse.json(
+        { success: false, error: denied.error, errorCode: denied.errorCode },
+        { status: denied.status, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+  }
   if (
     viewer?.stage === 'preview'
     && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())

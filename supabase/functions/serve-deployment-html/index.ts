@@ -169,6 +169,7 @@ Deno.serve(async (request) => {
     headers: withCors({
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': cacheable ? PUBLIC_CACHE_CONTROL : NO_STORE_CACHE_CONTROL,
+      'Content-Security-Policy': 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads',
       'X-Content-Type-Options': 'nosniff',
       ...(preview ? { 'X-Robots-Tag': 'noindex, nofollow' } : {}),
     }, corsOn),

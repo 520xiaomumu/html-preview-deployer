@@ -68,6 +68,26 @@ function versionRoute(pathname: string) {
   return { code: decodeURIComponent(match[1]), version: decodeURIComponent(match[2]) };
 }
 
+async function callerAuthorized(request: Request) {
+  const expected = (Deno.env.get('HTMLCODE_API_KEY') || '').trim();
+  if (!expected) return false;
+  const authorization = request.headers.get('authorization') || '';
+  const provided = authorization.match(/^Bearer\s+(.+)$/i)?.[1]?.trim()
+    || request.headers.get('x-api-key')?.trim()
+    || '';
+  if (!provided) return false;
+  const encoder = new TextEncoder();
+  const [left, right] = await Promise.all([
+    crypto.subtle.digest('SHA-256', encoder.encode(provided)),
+    crypto.subtle.digest('SHA-256', encoder.encode(expected)),
+  ]);
+  const a = new Uint8Array(left);
+  const b = new Uint8Array(right);
+  let diff = 0;
+  for (let index = 0; index < a.length; index += 1) diff |= a[index] ^ b[index];
+  return diff === 0;
+}
+
 function jsonError(status: number, code: string, message: string) {
   return new Response(JSON.stringify({ success: false, error: message, errorCode: code }), {
     status,
@@ -148,6 +168,10 @@ Deno.serve(async (request) => {
       status: allowed ? 204 : 403,
       headers: { ...extraHeaders, 'cache-control': NO_STORE },
     });
+  }
+
+  if (!(await callerAuthorized(request))) {
+    return jsonError(401, 'API_KEY_REQUIRED', 'This function requires Authorization: Bearer <HTMLCODE_API_KEY>.');
   }
 
   const url = new URL(request.url);

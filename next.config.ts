@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
     unoptimized: true,
   },
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
+  async rewrites() {
+    return [{ source: '/openapi.json', destination: '/api/openapi' }];
+  },
 };
 
 export default nextConfig;
