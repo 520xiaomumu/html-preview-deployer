@@ -121,7 +121,7 @@ export default function Preview({ content, url }: PreviewProps) {
             ref={iframeRef}
             className="w-full h-full border-0"
             title={text.iframeTitle}
-            sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+            sandbox="allow-scripts allow-popups allow-forms"
           />
         </div>
       </div>

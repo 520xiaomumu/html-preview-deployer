@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildApiOffloadUrl, htmlApiOffloadEnabled, isOffloadedApiRequest } from '@/lib/api-offload';
-import { isCorsEnabled } from '@/lib/cors-state';
+import { isEdgeCorsEnabled } from '@/lib/cors-edge';
+import { optionalCursorViewer } from '@/lib/cursor-viewer';
+import { readSupabaseUrl } from '@/lib/data-backend';
+import { writeAuthFailure } from '@/lib/write-auth';
 import { NO_STORE_CACHE_CONTROL } from '@/lib/deploy-config';
 import {
   hostedPageMethodAllowed,
@@ -52,8 +55,41 @@ function unsupportedUploadResponse(contentType: string) {
   );
 }
 
+function isFirstPartyRequest(request: NextRequest) {
+  const origin = request.headers.get('origin');
+  if (!origin || origin === 'null') return true;
+  const fetchSite = (request.headers.get('sec-fetch-site') || '').toLowerCase();
+  if (fetchSite === 'same-origin' || fetchSite === 'none') return true;
+  return origin === request.nextUrl.origin;
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  const viewer = await optionalCursorViewer(request);
+  if (viewer instanceof Response) return viewer;
+  if (pathname.startsWith('/api/') && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase()) && pathname !== '/api/cors') {
+    const denied = await writeAuthFailure(request);
+    if (denied) {
+      return NextResponse.json(
+        { success: false, error: denied.error, errorCode: denied.errorCode },
+        { status: denied.status, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
+  }
+  if (
+    viewer?.stage === 'preview'
+    && !['GET', 'HEAD', 'OPTIONS'].includes(request.method.toUpperCase())
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: '预览环境只读，不会写入生产 Supabase。',
+        errorCode: 'PREVIEW_READ_ONLY',
+      },
+      { status: 403, headers: { 'Cache-Control': 'private, no-store' } },
+    );
+  }
 
   // Hosted pages are documents. Refuse writes here so the upload body never reaches a function.
   if (isHostedPagePath(pathname) && !hostedPageMethodAllowed(request.method)) {
@@ -81,7 +117,7 @@ export async function middleware(request: NextRequest) {
   // function runs so those bytes are not Fast Origin Transfer. skipMiddlewareRequestBody
   // already keeps the body out of middleware; the client follows to Supabase.
   if (htmlApiOffloadEnabled() && isOffloadedApiRequest(pathname, request.method, request.nextUrl.search)) {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseUrl = readSupabaseUrl();
     if (supabaseUrl) {
       const destination = buildApiOffloadUrl({
         supabaseUrl,
@@ -99,15 +135,14 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  const origin = request.headers.get('origin');
-  if (!origin || origin === request.nextUrl.origin) {
+  if (isFirstPartyRequest(request)) {
     if (request.method === 'OPTIONS') {
       return withRobots(new NextResponse(null, { status: 204 }), request);
     }
     return withRobots(NextResponse.next(), request);
   }
 
-  const corsOn = await isCorsEnabled();
+  const corsOn = await isEdgeCorsEnabled();
 
   if (request.method === 'OPTIONS') {
     return withRobots(new NextResponse(null, {

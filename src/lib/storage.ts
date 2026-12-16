@@ -6,9 +6,15 @@ export function getStoragePathFromFilePath(filePath: unknown, fallbackCode: stri
     return fallback;
   }
 
+  const marker = '/deployments/';
+  if (!filePath.includes('://')) {
+    const index = filePath.indexOf(marker);
+    if (index === -1) return fallback;
+    return filePath.slice(index + marker.length) || fallback;
+  }
+
   try {
     const parsed = new URL(filePath);
-    const marker = '/deployments/';
     const index = parsed.pathname.indexOf(marker);
     if (index === -1) {
       return fallback;

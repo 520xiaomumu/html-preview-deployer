@@ -3,6 +3,7 @@ import { DeploymentRow, DeploymentVersionRow, supabase } from '@/lib/db';
 import { mapDeploymentRow, mapDeploymentVersionRow } from '@/lib/deployment-mapper';
 import { getErrorMessage, isMissingLikeCountError } from '@/lib/error';
 import { jsonError } from '@/lib/api-response';
+import { cursorAppDeleteBlockedResponse } from '@/lib/cursor-viewer';
 import { selectPrimaryVersion } from '@/lib/version-selection';
 import { deleteDeploymentFilesAndRecord } from '@/lib/deployment-delete';
 import { isCorsEnabled } from '@/lib/cors-state';
@@ -153,6 +154,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const blocked = cursorAppDeleteBlockedResponse();
+  if (blocked) return blocked;
+
   try {
     const { id } = await params;
     

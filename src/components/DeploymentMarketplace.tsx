@@ -20,7 +20,7 @@ import {
   X,
   Layers3,
 } from 'lucide-react';
-import { Deployment } from '@/lib/db';
+import type { Deployment } from '@/lib/db';
 import { getIterationCount } from '@/lib/deployment-retention';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Toast from '@/components/Toast';
@@ -226,6 +226,7 @@ export default function DeploymentMarketplace({
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
+  const [listError, setListError] = useState<string | null>(null);
   const [corsEnabled, setCorsEnabled] = useState(false);
   const pageSize = 12;
   const [toast, setToast] = useState<{
@@ -289,14 +290,19 @@ export default function DeploymentMarketplace({
       const res = await fetch(`/api/deploys?${params.toString()}`);
       const data = await res.json();
       if (!res.ok) {
-        throw new Error(data.error || text.fetchListFailedShort);
+        const message = data.error || text.fetchListFailedShort;
+        setListError(message);
+        setDeploys([]);
+        setTotal(0);
+        throw new Error(message);
       }
+      setListError(null);
       setDeploys(data.deploys || []);
       setTotal(data.total || 0);
       setTotalPages(data.totalPages || 1);
     } catch (error) {
       console.error('Failed to fetch deploys', error);
-      showToast(text.fetchListFailed, 'error');
+      showToast(error instanceof Error ? error.message : text.fetchListFailed, 'error');
     } finally {
       setLoading(false);
       setIsRefreshing(false);
@@ -675,7 +681,7 @@ export default function DeploymentMarketplace({
 
       {deploys.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 py-12 text-center">
-          <p className="text-slate-600">{text.emptyState}</p>
+          <p className="mx-auto max-w-2xl px-6 text-slate-600">{listError || text.emptyState}</p>
           <Link href="/deploy" className="mt-2 inline-block text-sm font-medium text-sky-700 hover:text-sky-900">
             {text.emptyAction}
           </Link>

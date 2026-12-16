@@ -3,10 +3,17 @@ const OFFLOAD_DISABLED = new Set(['vercel', 'next', 'proxy', 'off', '0', 'false'
 export function htmlApiOffloadEnabled(env: Record<string, string | undefined> = {
   HTML_API_VIA: process.env.HTML_API_VIA,
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  SUPABASE_URL: process.env.SUPABASE_URL,
+  VERCEL: process.env.VERCEL,
 }) {
   const mode = (env.HTML_API_VIA || '').trim().toLowerCase();
   if (OFFLOAD_DISABLED.has(mode)) return false;
-  return Boolean((env.NEXT_PUBLIC_SUPABASE_URL || '').trim());
+  const supabaseUrl = (env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  if (!supabaseUrl) return false;
+  // The 307 exists to keep large bodies off Vercel Fast Origin Transfer.
+  // Hosts without VERCEL, including this Grok Build copy, serve those routes themselves
+  // and do not start another cleanup or edge writer.
+  return Boolean((env.VERCEL || '').trim());
 }
 
 export function isOffloadedApiRequest(pathname: string, method: string, search = '') {

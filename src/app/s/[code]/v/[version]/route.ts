@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/db';
+import { optionalCursorViewer } from '@/lib/cursor-viewer';
+import { storedHtmlIsPublic } from '@/lib/deploy-service';
+import { mayReadInactive } from '@/lib/private-read';
+import { isSupabaseConfigured, readSupabaseUrl, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase, usesSupabaseBackend } from '@/lib/db';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import {
   buildEdgeHtmlUrl,
@@ -16,8 +19,18 @@ export async function GET(
   { params }: { params: Promise<{ code: string; version: string }> }
 ) {
   try {
+    const viewer = await optionalCursorViewer(request);
+    if (viewer instanceof Response) return viewer;
+    if (usesSupabaseBackend() && !isSupabaseConfigured()) {
+      return new NextResponse(SUPABASE_NOT_CONFIGURED_MESSAGE, {
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
     const { code, version } = await params;
     const isPreview = request.nextUrl.searchParams.get('preview') === '1';
+    const allowInactive = isPreview && await mayReadInactive(request);
     const revision = request.nextUrl.searchParams.get('rev');
     const versionNumber = Number(version);
 
@@ -30,7 +43,7 @@ export async function GET(
       .select('id, status')
       .eq('code', code);
 
-    if (!isPreview) {
+    if (!allowInactive) {
       query.eq('status', 'active');
     }
 
@@ -47,7 +60,15 @@ export async function GET(
       .eq('version_number', versionNumber)
       .maybeSingle();
 
-    if (versionError || !selectedVersion || (!isPreview && selectedVersion.status === 'inactive')) {
+    if (
+      versionError
+      || !selectedVersion
+      || !storedHtmlIsPublic({
+        deploymentStatus: deployment.status,
+        versionStatus: selectedVersion.status,
+        allowInactive,
+      })
+    ) {
       return new NextResponse('Deployment version not found', { status: 404 });
     }
 
@@ -62,7 +83,7 @@ export async function GET(
     });
 
     if (plan.kind === 'redirect-revision') {
-      if (plan.countView) {
+      if (plan.countView && viewer?.stage !== 'preview') {
         scheduleDeploymentViewCount(deployment.id);
       }
       const destination = new URL(request.url);
@@ -74,7 +95,7 @@ export async function GET(
     let servePreview = false;
     if (plan.kind === 'redirect-edge') {
       servePreview = plan.preview;
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseUrl = readSupabaseUrl();
       if (supabaseUrl) {
         const edgeUrl = buildEdgeHtmlUrl({
           supabaseUrl,

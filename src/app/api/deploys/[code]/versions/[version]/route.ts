@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase, DeploymentVersionRow } from '@/lib/db';
+import { supabase, DeploymentVersionRow, isSupabaseConfigured, usesSupabaseBackend } from '@/lib/db';
+import { cursorAppDeleteBlockedResponse } from '@/lib/cursor-viewer';
 import { SHORT_CODE_PATTERN } from '@/lib/deploy-config';
-import { jsonError, withNoStoreHeaders } from '@/lib/api-response';
+import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse, withNoStoreHeaders } from '@/lib/api-response';
 import { getErrorMessage } from '@/lib/error';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import { selectPrimaryVersion } from '@/lib/version-selection';
@@ -107,7 +108,7 @@ export async function PATCH(
       supabase,
       contentType: request.headers.get('content-type') || '',
       rawBody: await request.text(),
-      publicOrigin: request.nextUrl.origin,
+      publicOrigin: publicOriginFromRequest(request),
       code,
       version,
     });
@@ -127,6 +128,10 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ code: string; version: string }> },
 ) {
+  const blocked = cursorAppDeleteBlockedResponse();
+  if (blocked) return blocked;
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+
   try {
     const { code, version } = await params;
     const found = await fetchDeploymentAndVersion(code, version);

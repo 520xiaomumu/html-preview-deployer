@@ -7,6 +7,7 @@ import {
   resolveCodeFromInput,
 } from './deploy-config.ts';
 import { getErrorMessage } from './error.ts';
+import { UPLOADED_HTML_CSP } from './html-sandbox.ts';
 
 // Structural on purpose: this file is also bundled by the Supabase edge function,
 // which should not resolve the @supabase/supabase-js npm package. The loose return
@@ -21,7 +22,9 @@ type SupabaseClient = {
 };
 
 const COOLDOWN_SECONDS = 10;
-const AGENT_GUIDE_URL = 'https://www.htmlcode.fun/s/htmlcode-fun-guide';
+function agentGuideUrl(publicOrigin: string) {
+  return `${publicOrigin.replace(/\/$/, '')}/s/htmlcode-fun-guide`;
+}
 
 export type ServiceResult = {
   status: number;
@@ -119,9 +122,14 @@ function createVersionedHtmlPath(code: string, versionNumber: number, now = Date
 function getStoragePathFromFilePath(filePath: unknown, fallbackCode: string) {
   const fallback = `html/${fallbackCode}.html`;
   if (typeof filePath !== 'string' || !filePath.trim()) return fallback;
+  const marker = '/deployments/';
+  if (!filePath.includes('://')) {
+    const index = filePath.indexOf(marker);
+    if (index === -1) return fallback;
+    return filePath.slice(index + marker.length) || fallback;
+  }
   try {
     const parsed = new URL(filePath);
-    const marker = '/deployments/';
     const index = parsed.pathname.indexOf(marker);
     if (index === -1) return fallback;
     return parsed.pathname.slice(index + marker.length) || fallback;
@@ -703,7 +711,7 @@ export async function postDeploy(options: {
     const links = linksForCode(deploymentId, versionNumber);
     const isNewDeployment = !existingDeployment;
     const preserveHint = isNewDeployment
-      ? `请打开 ${links.detailUrl} 或 ${links.url}，在 htmlcode.fun 网页内手动点赞；被点赞的版本会永久保留。后续更新请复用短链后缀 ${code}，传 enableCustomCode=true、customCode="${code}"、createVersion=true，即可在同一个主域名短链下持续迭代。`
+      ? `请打开 ${links.detailUrl} 或 ${links.url}，在网页内手动点赞；被点赞的版本会永久保留。后续更新请复用短链后缀 ${code}，传 enableCustomCode=true、customCode="${code}"、createVersion=true，即可在同一个短链下持续迭代。`
       : undefined;
 
     return ok({
@@ -722,7 +730,7 @@ export async function postDeploy(options: {
       primaryVersionStrategy: existingDeployment?.primary_version_strategy || 'likes',
       createdVersion: !isNewDeployment,
       ...(preserveHint ? { preserveHint } : {}),
-      ...(isNewDeployment ? { agentGuideUrl: AGENT_GUIDE_URL } : {}),
+      ...(isNewDeployment ? { agentGuideUrl: agentGuideUrl(publicOrigin) } : {}),
       requestId,
       cooldownSeconds: COOLDOWN_SECONDS,
       nextAvailableAt: new Date(Date.now() + COOLDOWN_SECONDS * 1000).toISOString(),
@@ -741,6 +749,15 @@ export async function postDeploy(options: {
   }
 }
 
+export function storedHtmlIsPublic(input: {
+  deploymentStatus?: string | null;
+  versionStatus?: string | null;
+  allowInactive?: boolean;
+}) {
+  if (input.allowInactive) return true;
+  return input.deploymentStatus === 'active' && (input.versionStatus || 'active') !== 'inactive';
+}
+
 export async function getDeployContent(options: {
   supabase: SupabaseClient;
   publicOrigin: string;
@@ -748,6 +765,7 @@ export async function getDeployContent(options: {
   url: string | null;
   version: string | null;
   download: boolean;
+  allowInactive?: boolean;
 }): Promise<ServiceResult> {
   const requestId = crypto.randomUUID();
   const code = resolveCodeFromInput({ code: options.code, url: options.url });
@@ -817,6 +835,20 @@ export async function getDeployContent(options: {
     );
   }
 
+  const visibleVersion = selectedVersion || resolvedVersion;
+  if (!storedHtmlIsPublic({
+    deploymentStatus: deploymentRow.status,
+    versionStatus: visibleVersion ? visibleVersion.status : 'inactive',
+    allowInactive: options.allowInactive,
+  })) {
+    return fail({
+      status: 404,
+      code: 'HTML_CONTENT_NOT_FOUND',
+      message: '未找到该部署的 HTML 内容。',
+      requestId,
+    });
+  }
+
   const storagePath = resolvedVersion
     ? getStoragePathFromFilePath(resolvedVersion.file_path, code)
     : getStoragePathFromFilePath(deploymentRow.file_path, code);
@@ -842,6 +874,7 @@ export async function getDeployContent(options: {
       headers: {
         'content-type': 'text/html; charset=utf-8',
         'content-disposition': `attachment; filename="${downloadFilename}"`,
+        'content-security-policy': UPLOADED_HTML_CSP,
         'cache-control': NO_STORE_CACHE_CONTROL,
         'x-content-type-options': 'nosniff',
       },

@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SUPABASE_NOT_CONFIGURED_MESSAGE } from '@/lib/data-backend';
+import { UPLOADED_HTML_CSP } from '@/lib/html-sandbox';
+import { isSameSiteBrowserRequest, resolveAppOrigin } from '@/lib/public-origin';
 import {
   CDN_CACHE_CONTROL,
   CDN_EDGE_CACHE_CONTROL,
@@ -63,13 +66,31 @@ export function withNoStoreHeaders(init?: ResponseInit): ResponseInit {
 }
 
 export function isSameOriginBrowserRequest(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  const referer = request.headers.get('referer');
-  const currentOrigin = request.nextUrl.origin;
-  const fetchSite = request.headers.get('sec-fetch-site');
+  return isSameSiteBrowserRequest({
+    fetchSite: request.headers.get('sec-fetch-site'),
+    origin: request.headers.get('origin'),
+  });
+}
 
-  return (origin === currentOrigin || Boolean(referer?.startsWith(`${currentOrigin}/`)))
-    && (fetchSite === 'same-origin' || fetchSite === 'none');
+export function publicOriginFromRequest(request: NextRequest) {
+  return resolveAppOrigin({
+    fetchSite: request.headers.get('sec-fetch-site'),
+    origin: request.headers.get('origin'),
+    referer: request.headers.get('referer'),
+    fallbackOrigin: request.nextUrl.origin,
+    vercel: process.env.VERCEL,
+    cursorAppId: process.env.CURSOR_APP_ID,
+    configuredOrigin: process.env.HTMLCODE_PUBLIC_ORIGIN,
+  });
+}
+
+export function supabaseNotConfiguredResponse() {
+  return jsonError({
+    status: 503,
+    code: 'SUPABASE_NOT_CONFIGURED',
+    message: SUPABASE_NOT_CONFIGURED_MESSAGE,
+    hint: '在这个应用的 App Secrets 里填写这两个值即可，不用改代码。',
+  });
 }
 
 export function manualLikeRequiredError(action: 'like' | 'unlike') {
@@ -98,6 +119,8 @@ export function htmlDocumentHeaders(
     'Cache-Control': noStore ? NO_STORE_CACHE_CONTROL : cacheControl,
     'X-Content-Type-Options': 'nosniff',
   };
+
+  headers['Content-Security-Policy'] = UPLOADED_HTML_CSP;
 
   if (preview) {
     headers['X-Robots-Tag'] = 'noindex, nofollow';

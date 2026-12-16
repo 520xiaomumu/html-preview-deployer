@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+// origin is read after paint so the server render and the first client render match.
 import agentDocs from '@/content/agent-docs.json';
 import { useLanguage } from '@/components/LanguageProvider';
 
@@ -55,8 +57,20 @@ const recurringExample = `{
   "createVersion": true
 }`;
 
+function onThisHost(text: string, origin: string) {
+  if (!origin) return text;
+  const host = origin.replace(/^https?:\/\//, '');
+  return text.replaceAll('https://www.htmlcode.fun', origin).replaceAll('htmlcode.fun', host);
+}
+
 export default function ApiDocsPage() {
   const { isZh } = useLanguage();
+  const [origin, setOrigin] = useState('');
+
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => setOrigin(window.location.origin));
+    return () => cancelAnimationFrame(frame);
+  }, []);
 
   const text = isZh
     ? {
@@ -107,7 +121,7 @@ export default function ApiDocsPage() {
         <h2 className="text-lg font-semibold text-gray-900">{text.ruleTitle}</h2>
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-700">
           {agentDocs.apiRules.map((item) => (
-            <li key={item}>{item}</li>
+            <li key={item}>{onThisHost(item, origin)}</li>
           ))}
         </ul>
       </section>
@@ -136,6 +150,14 @@ export default function ApiDocsPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="rounded-lg border border-gray-200 bg-white p-5 space-y-3">
+        <h2 className="text-lg font-semibold text-gray-900">curl</h2>
+        <pre className="overflow-auto rounded-md bg-gray-900 p-4 text-xs text-gray-100">{`curl -X POST ${origin}/api/deploy \\
+  -H "Authorization: Bearer $HTMLCODE_API_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '${deployExample}'`}</pre>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
