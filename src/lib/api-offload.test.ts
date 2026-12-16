@@ -4,16 +4,26 @@ import { buildApiOffloadUrl, htmlApiOffloadEnabled, isOffloadedApiRequest } from
 import { isHtmlUploadRequest } from './origin-guard.ts';
 
 
-test('offload follows the Supabase URL unless HTML_API_VIA disables it', () => {
+test('offload follows the Supabase URL on Vercel unless HTML_API_VIA disables it', () => {
   assert.equal(htmlApiOffloadEnabled({}), false);
-  assert.equal(htmlApiOffloadEnabled({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co' }), true);
+  assert.equal(htmlApiOffloadEnabled({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co' }), false);
+  assert.equal(htmlApiOffloadEnabled({
+    SUPABASE_URL: 'https://example.supabase.co',
+    VERCEL: '1',
+  }), true);
+  assert.equal(htmlApiOffloadEnabled({
+    NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
+    VERCEL: '1',
+  }), true);
   assert.equal(htmlApiOffloadEnabled({
     NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
     HTML_API_VIA: 'vercel',
+    VERCEL: '1',
   }), false);
   assert.equal(htmlApiOffloadEnabled({
     NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
     HTML_API_VIA: ' edge ',
+    VERCEL: '1',
   }), true);
 });
 

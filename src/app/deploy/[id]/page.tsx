@@ -24,7 +24,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { Deployment, DeploymentVersion } from '@/lib/db';
+import type { Deployment, DeploymentVersion } from '@/lib/db';
 import ConfirmDialog from '@/components/ConfirmDialog';
 import Preview from '@/components/Preview';
 import Toast from '@/components/Toast';

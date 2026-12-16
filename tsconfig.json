@@ -31,5 +31,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "supabase/functions", "src/lib/html-origin.test.ts", "src/lib/api-offload.test.ts"]
+  "exclude": ["node_modules", "supabase/functions", "src/lib/html-origin.test.ts", "src/lib/api-offload.test.ts", "src/lib/public-origin.test.ts", "src/lib/short-link-cache.test.ts"]
 }

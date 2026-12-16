@@ -1,23 +1,44 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-// These environment variables will be set in Vercel
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+export const SUPABASE_NOT_CONFIGURED_MESSAGE =
+  'Supabase 尚未配置。首页可以打开，粘贴 HTML 可以在本页预览；读取列表、保存页面和短链需要 SUPABASE_URL 与 SUPABASE_SERVICE_ROLE_KEY。';
 
-if (!supabaseUrl || !supabaseServiceKey) {
-  const missingVars = [
-    !supabaseUrl ? 'NEXT_PUBLIC_SUPABASE_URL' : null,
-    !supabaseServiceKey ? 'SUPABASE_SERVICE_ROLE_KEY' : null,
-  ].filter(Boolean).join(', ');
-
-  throw new Error(
-    `Missing Supabase environment variables: ${missingVars}. Pull them from Vercel with \"npm run vercel:env:pull\" or create .env.local from .env.example.`
-  );
+export function readSupabaseUrl() {
+  return (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
 }
 
-// Create a Supabase client with the Service Role Key for backend operations
-// This bypasses RLS, which is what we want for our API routes acting as the "server"
-export const supabase = createClient(supabaseUrl, supabaseServiceKey);
+export function isSupabaseConfigured() {
+  return Boolean(readSupabaseUrl() && (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim());
+}
+
+let supabaseClient: SupabaseClient | null = null;
+
+function createSupabaseClient() {
+  const supabaseUrl = readSupabaseUrl();
+  const supabaseServiceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!supabaseUrl || !supabaseServiceKey) {
+    throw new Error(SUPABASE_NOT_CONFIGURED_MESSAGE);
+  }
+
+  return createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+function getSupabaseClient() {
+  if (!supabaseClient) supabaseClient = createSupabaseClient();
+  return supabaseClient;
+}
+
+// Service-role client for API routes. Created on first use so a missing secret
+// does not crash pages that only render the shell.
+export const supabase: SupabaseClient = new Proxy({} as SupabaseClient, {
+  get(_target, prop) {
+    const client = getSupabaseClient();
+    const value = Reflect.get(client, prop, client);
+    return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(client) : value;
+  },
+});
 
 // Interface for Frontend (camelCase, matches API response)
 export interface Deployment {

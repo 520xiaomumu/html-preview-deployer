@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DeploymentRow, supabase } from '@/lib/db';
+import { DeploymentRow, isSupabaseConfigured, supabase } from '@/lib/db';
 import { mapDeploymentRow } from '@/lib/deployment-mapper';
 import { getErrorMessage, isMissingLikeCountError } from '@/lib/error';
-import { jsonError } from '@/lib/api-response';
+import { jsonError, supabaseNotConfiguredResponse } from '@/lib/api-response';
 import { DEPLOY_LIST_CACHE_TAG, LIST_EDGE_CACHE_CONTROL, SHORT_LINK_CACHE_CONTROL } from '@/lib/deploy-config';
 import { tagCachedResponse } from '@/lib/purge-cache';
 
@@ -32,6 +32,8 @@ function parseSort(sortBy: string | null, includeLikeCount = true) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+
   try {
     const params = request.nextUrl.searchParams;
     const page = Math.max(1, Number(params.get('page') || 1));

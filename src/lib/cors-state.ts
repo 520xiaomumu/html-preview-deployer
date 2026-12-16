@@ -1,4 +1,4 @@
-import { supabase } from '@/lib/db';
+import { isSupabaseConfigured, supabase } from '@/lib/db';
 
 const CORS_SETTING_KEY = 'cors_enabled';
 const CACHE_TTL_MS = 20 * 60 * 1000;
@@ -14,16 +14,27 @@ function readEnabled(value: unknown) {
 }
 
 export async function isCorsEnabled(): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+
   const now = Date.now();
   if (cachedCorsState && cachedCorsState.expiresAt > now) {
     return cachedCorsState.enabled;
   }
 
-  const { data, error } = await supabase
-    .from('app_settings')
-    .select('value')
-    .eq('key', CORS_SETTING_KEY)
-    .maybeSingle();
+  let data: { value?: unknown } | null = null;
+  let error: { message: string } | null = null;
+  try {
+    const result = await supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', CORS_SETTING_KEY)
+      .maybeSingle();
+    data = result.data;
+    error = result.error;
+  } catch (caught) {
+    console.error('Read CORS setting failed:', caught);
+    return false;
+  }
 
   if (error) {
     console.error('Read CORS setting failed:', error);

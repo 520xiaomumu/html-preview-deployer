@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/db';
+import { requireCursorViewer } from '@/lib/cursor-viewer';
+import { isSupabaseConfigured, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase } from '@/lib/db';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import { DeploymentVersionRow } from '@/lib/db';
 import { selectPrimaryVersion } from '@/lib/version-selection';
@@ -19,6 +20,15 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> }
 ) {
   try {
+    const viewer = await requireCursorViewer(request);
+    if (viewer instanceof Response) return viewer;
+    if (!isSupabaseConfigured()) {
+      return new NextResponse(SUPABASE_NOT_CONFIGURED_MESSAGE, {
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
     const { code } = await params;
     const canonical = canonicalShortLinkTarget(request.url, code);
     if (canonical) {
@@ -83,7 +93,9 @@ export async function GET(
       // visit counts again.
       await tagCachedResponse(shortLinkCacheTag(code));
       if (!isPreview) {
-        scheduleDeploymentViewCount(deployment.id);
+        if (viewer?.stage !== 'preview') {
+          scheduleDeploymentViewCount(deployment.id);
+        }
         return cachedShortLinkRedirect(destination, code);
       }
 

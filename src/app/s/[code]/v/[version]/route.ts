@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/db';
+import { requireCursorViewer } from '@/lib/cursor-viewer';
+import { isSupabaseConfigured, readSupabaseUrl, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase } from '@/lib/db';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import {
   buildEdgeHtmlUrl,
@@ -16,6 +17,15 @@ export async function GET(
   { params }: { params: Promise<{ code: string; version: string }> }
 ) {
   try {
+    const viewer = await requireCursorViewer(request);
+    if (viewer instanceof Response) return viewer;
+    if (!isSupabaseConfigured()) {
+      return new NextResponse(SUPABASE_NOT_CONFIGURED_MESSAGE, {
+        status: 503,
+        headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+    }
+
     const { code, version } = await params;
     const isPreview = request.nextUrl.searchParams.get('preview') === '1';
     const revision = request.nextUrl.searchParams.get('rev');
@@ -62,7 +72,7 @@ export async function GET(
     });
 
     if (plan.kind === 'redirect-revision') {
-      if (plan.countView) {
+      if (plan.countView && viewer?.stage !== 'preview') {
         scheduleDeploymentViewCount(deployment.id);
       }
       const destination = new URL(request.url);
@@ -74,7 +84,7 @@ export async function GET(
     let servePreview = false;
     if (plan.kind === 'redirect-edge') {
       servePreview = plan.preview;
-      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const supabaseUrl = readSupabaseUrl();
       if (supabaseUrl) {
         const edgeUrl = buildEdgeHtmlUrl({
           supabaseUrl,

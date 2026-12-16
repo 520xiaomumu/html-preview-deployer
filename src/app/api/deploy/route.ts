@@ -4,16 +4,19 @@ import { supabase } from '@/lib/db';
 import { postDeploy } from '@/lib/deploy-service';
 import { toNextResponse } from '@/lib/service-response';
 import { purgePublishedPageFromResult } from '@/lib/purge-cache';
-import { jsonError } from '@/lib/api-response';
+import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse } from '@/lib/api-response';
+import { isSupabaseConfigured } from '@/lib/db';
 import { getErrorMessage } from '@/lib/error';
 
 export async function POST(request: NextRequest) {
+  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+
   try {
     const result = await postDeploy({
       supabase,
       contentType: request.headers.get('content-type') || '',
       rawBody: await request.text(),
-      publicOrigin: request.nextUrl.origin,
+      publicOrigin: publicOriginFromRequest(request),
       createQrPng: async (url) => new Uint8Array(await QRCode.toBuffer(url)),
     });
     await purgePublishedPageFromResult(result);
