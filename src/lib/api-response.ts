@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { SUPABASE_NOT_CONFIGURED_MESSAGE } from '@/lib/db';
+import { SUPABASE_NOT_CONFIGURED_MESSAGE } from '@/lib/data-backend';
 import { isSameSiteBrowserRequest, requestPublicOrigin } from '@/lib/public-origin';
 import {
   CDN_CACHE_CONTROL,

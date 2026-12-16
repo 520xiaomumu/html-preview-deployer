@@ -1,15 +1,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  isSupabaseConfigured,
+  readSupabaseUrl,
+  SUPABASE_NOT_CONFIGURED_MESSAGE,
+  usesSupabaseBackend,
+} from '@/lib/data-backend';
+import { getHostedClient } from '@/lib/hosted-client';
 
-export const SUPABASE_NOT_CONFIGURED_MESSAGE =
-  'Supabase 尚未配置。首页可以打开，粘贴 HTML 可以在本页预览；读取列表、保存页面和短链需要 SUPABASE_URL 与 SUPABASE_SERVICE_ROLE_KEY。';
-
-export function readSupabaseUrl() {
-  return (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-}
-
-export function isSupabaseConfigured() {
-  return Boolean(readSupabaseUrl() && (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim());
-}
+export {
+  isSupabaseConfigured,
+  readSupabaseUrl,
+  SUPABASE_NOT_CONFIGURED_MESSAGE,
+  usesSupabaseBackend,
+};
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -26,6 +29,7 @@ function createSupabaseClient() {
 }
 
 function getSupabaseClient() {
+  if (!usesSupabaseBackend()) return getHostedClient() as unknown as SupabaseClient;
   if (!supabaseClient) supabaseClient = createSupabaseClient();
   return supabaseClient;
 }

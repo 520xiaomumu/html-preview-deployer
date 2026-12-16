@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { buildApiOffloadUrl, htmlApiOffloadEnabled, isOffloadedApiRequest } from '@/lib/api-offload';
-import { isCorsEnabled } from '@/lib/cors-state';
+import { isEdgeCorsEnabled } from '@/lib/cors-edge';
 import { requireCursorViewer } from '@/lib/cursor-viewer';
-import { readSupabaseUrl } from '@/lib/db';
+import { readSupabaseUrl } from '@/lib/data-backend';
 import { NO_STORE_CACHE_CONTROL } from '@/lib/deploy-config';
 import {
   hostedPageMethodAllowed,
@@ -132,7 +132,7 @@ export async function middleware(request: NextRequest) {
     return withRobots(NextResponse.next(), request);
   }
 
-  const corsOn = await isCorsEnabled();
+  const corsOn = await isEdgeCorsEnabled();
 
   if (request.method === 'OPTIONS') {
     return withRobots(new NextResponse(null, {

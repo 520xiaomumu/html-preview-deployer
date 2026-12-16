@@ -4,13 +4,13 @@ import { getDeployContent, patchDeployContent } from '@/lib/deploy-service';
 import { toNextResponse } from '@/lib/service-response';
 import { purgePublishedPageFromResult } from '@/lib/purge-cache';
 import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse } from '@/lib/api-response';
-import { isSupabaseConfigured } from '@/lib/db';
+import { isSupabaseConfigured, usesSupabaseBackend } from '@/lib/db';
 import { getErrorMessage } from '@/lib/error';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
 
   try {
     const result = await getDeployContent({
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
 
   try {
     const result = await patchDeployContent({

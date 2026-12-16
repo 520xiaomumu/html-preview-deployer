@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireCursorViewer } from '@/lib/cursor-viewer';
-import { isSupabaseConfigured, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase } from '@/lib/db';
+import { isSupabaseConfigured, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase, usesSupabaseBackend } from '@/lib/db';
+import { maybeRunHostedCleanup } from '@/lib/hosted-cleanup';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import { DeploymentVersionRow } from '@/lib/db';
 import { selectPrimaryVersion } from '@/lib/version-selection';
@@ -22,7 +23,10 @@ export async function GET(
   try {
     const viewer = await requireCursorViewer(request);
     if (viewer instanceof Response) return viewer;
-    if (!isSupabaseConfigured()) {
+    await maybeRunHostedCleanup().catch((cleanupError: unknown) => {
+      console.error('Hosted cleanup failed:', cleanupError);
+    });
+    if (usesSupabaseBackend() && !isSupabaseConfigured()) {
       return new NextResponse(SUPABASE_NOT_CONFIGURED_MESSAGE, {
         status: 503,
         headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireCursorViewer } from '@/lib/cursor-viewer';
-import { isSupabaseConfigured, readSupabaseUrl, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase } from '@/lib/db';
+import { isSupabaseConfigured, readSupabaseUrl, SUPABASE_NOT_CONFIGURED_MESSAGE, supabase, usesSupabaseBackend } from '@/lib/db';
 import { getStoragePathFromFilePath } from '@/lib/storage';
 import {
   buildEdgeHtmlUrl,
@@ -19,7 +19,7 @@ export async function GET(
   try {
     const viewer = await requireCursorViewer(request);
     if (viewer instanceof Response) return viewer;
-    if (!isSupabaseConfigured()) {
+    if (usesSupabaseBackend() && !isSupabaseConfigured()) {
       return new NextResponse(SUPABASE_NOT_CONFIGURED_MESSAGE, {
         status: 503,
         headers: { 'Cache-Control': 'private, no-store', 'Content-Type': 'text/plain; charset=utf-8' },

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase, DeploymentVersionRow, isSupabaseConfigured } from '@/lib/db';
+import { supabase, DeploymentVersionRow, isSupabaseConfigured, usesSupabaseBackend } from '@/lib/db';
 import { cursorAppDeleteBlockedResponse } from '@/lib/cursor-viewer';
 import { SHORT_CODE_PATTERN } from '@/lib/deploy-config';
 import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse, withNoStoreHeaders } from '@/lib/api-response';
@@ -130,7 +130,7 @@ export async function DELETE(
 ) {
   const blocked = cursorAppDeleteBlockedResponse();
   if (blocked) return blocked;
-  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
 
   try {
     const { code, version } = await params;

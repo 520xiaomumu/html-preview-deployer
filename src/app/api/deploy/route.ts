@@ -5,11 +5,15 @@ import { postDeploy } from '@/lib/deploy-service';
 import { toNextResponse } from '@/lib/service-response';
 import { purgePublishedPageFromResult } from '@/lib/purge-cache';
 import { jsonError, publicOriginFromRequest, supabaseNotConfiguredResponse } from '@/lib/api-response';
-import { isSupabaseConfigured } from '@/lib/db';
+import { isSupabaseConfigured, usesSupabaseBackend } from '@/lib/db';
+import { maybeRunHostedCleanup } from '@/lib/hosted-cleanup';
 import { getErrorMessage } from '@/lib/error';
 
 export async function POST(request: NextRequest) {
-  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  await maybeRunHostedCleanup().catch((error: unknown) => {
+    console.error('Hosted cleanup failed:', error);
+  });
 
   try {
     const result = await postDeploy({

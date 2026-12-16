@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from '@/lib/db';
+import { isSupabaseConfigured, supabase, usesSupabaseBackend } from '@/lib/db';
 
 const CORS_SETTING_KEY = 'cors_enabled';
 const CACHE_TTL_MS = 20 * 60 * 1000;
@@ -14,7 +14,7 @@ function readEnabled(value: unknown) {
 }
 
 export async function isCorsEnabled(): Promise<boolean> {
-  if (!isSupabaseConfigured()) return false;
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return false;
 
   const now = Date.now();
   if (cachedCorsState && cachedCorsState.expiresAt > now) {

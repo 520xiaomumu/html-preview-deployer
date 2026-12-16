@@ -1,5 +1,6 @@
 import { requireIdentity, type VerifiedIdentity } from '../../cursor/identity';
 import { jsonError } from '@/lib/api-response';
+import { usesSupabaseBackend } from '@/lib/data-backend';
 
 type ViewerRequest = Parameters<typeof requireIdentity>[0];
 
@@ -13,7 +14,7 @@ export async function requireCursorViewer(request: ViewerRequest): Promise<Verif
 }
 
 export function cursorAppDeleteBlockedResponse() {
-  if (!process.env.CURSOR_APP_ID) return null;
+  if (!process.env.CURSOR_APP_ID || !usesSupabaseBackend()) return null;
   return jsonError({
     status: 403,
     code: 'TEST_COPY_DELETE_DISABLED',

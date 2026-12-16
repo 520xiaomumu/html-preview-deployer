@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DeploymentRow, isSupabaseConfigured, supabase } from '@/lib/db';
+import { DeploymentRow, isSupabaseConfigured, supabase, usesSupabaseBackend } from '@/lib/db';
+import { maybeRunHostedCleanup } from '@/lib/hosted-cleanup';
 import { mapDeploymentRow } from '@/lib/deployment-mapper';
 import { getErrorMessage, isMissingLikeCountError } from '@/lib/error';
 import { jsonError, supabaseNotConfiguredResponse } from '@/lib/api-response';
@@ -32,7 +33,10 @@ function parseSort(sortBy: string | null, includeLikeCount = true) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  if (usesSupabaseBackend() && !isSupabaseConfigured()) return supabaseNotConfiguredResponse();
+  await maybeRunHostedCleanup().catch((error: unknown) => {
+    console.error('Hosted cleanup failed:', error);
+  });
 
   try {
     const params = request.nextUrl.searchParams;
